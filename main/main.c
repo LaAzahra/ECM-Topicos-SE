@@ -18,7 +18,6 @@
 #include "botao.h"
 #include "buzzer.h"
 #include "encode.h"
-#include "led.h"
 #include "pcm.h"
 
 static const char *TAG = "PCM";
