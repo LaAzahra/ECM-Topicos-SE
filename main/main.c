@@ -103,7 +103,7 @@ void app_main(void)
     botao_init();
     buzzer_init();
     encoder_init();
-    led_init();
+    display_init();
 
     bool ultima_ignicao = false;
 
@@ -115,6 +115,8 @@ void app_main(void)
 
         pcm.rpm = 800.0f + (pcm.tps_pct / 100.0f) * 6200.0f;
         pcm.corte_torque = pcm.btn1_embreagem;
+
+        display_update(pcm.mapa_atual,pcm.rpm,pcm.tps_pct,pcm.ect_c);
 
         if (pcm.btn2_freio) {
             pcm.freio_prioridade = true;
