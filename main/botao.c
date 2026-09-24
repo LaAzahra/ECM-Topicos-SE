@@ -51,31 +51,21 @@ bool botao_update_individual(botao_t *btn)
     }
 
     bool leitura = (gpio_get_level(btn->gpio) == 1);
-
     int64_t agora = esp_timer_get_time();
 
     if (leitura != btn->ultima_leitura_bruta) {
-
         btn->ultima_leitura_bruta = leitura;
         btn->t_ultima_mudanca_us = agora;
     }
 
-
-    if ((agora - btn->t_ultima_mudanca_us) >=
-        (BOTAO_DEBOUNCE_MS * 1000LL)) {
-
+    if ((agora - btn->t_ultima_mudanca_us) >= (BOTAO_DEBOUNCE_MS * 1000LL)) {
         btn->estado_estavel = btn->ultima_leitura_bruta;
     }
-
     return btn->estado_estavel;
 }
 
-void botao_update(bool *btn1,
-                  bool *btn2,
-                  bool *btn3,
-                  bool *btn4)
+void botao_update(bool *btn1, bool *btn2, bool *btn3, bool *btn4)
 {
-
     bool antigo_btn1 = s_btn1.estado_estavel;
     bool antigo_btn2 = s_btn2.estado_estavel;
     bool antigo_btn3 = s_btn3.estado_estavel;
