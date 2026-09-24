@@ -28,9 +28,6 @@ void botao_configurar_pino(botao_t *btn, int gpio);
 
 bool botao_update_individual(botao_t *btn);
 
-void botao_update(bool *btn1,
-                  bool *btn2,
-                  bool *btn3,
-                  bool *btn4);
+void botao_update(bool *btn1, bool *btn2, bool *btn3, bool *btn4);
 
 #endif
