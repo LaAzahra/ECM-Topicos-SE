@@ -14,6 +14,12 @@
 #include "esp_log.h"
 
 #include "pcm_state.h"
+#include "adc_entradas.h"
+#include "botao.h"
+#include "buzzer.h"
+#include "encode.h"
+#include "led.h"
+#include "pcm.h"
 
 static const char *TAG = "PCM";
 
@@ -68,6 +74,20 @@ static void entradas_falsas_task(void *arg)
 
 void app_main(void)
 {
+    pcm_entrada_t pcm = {
+        .tps_pct = 0.0f,
+        .ect_c = TEMP_MIN_C,
+
+        .btn1_embreagem = false,
+        .btn2_freio = false,
+        .btn3_ignicao = false,
+        .btn4_regeneracao = false,
+
+        .mapa_atual = MAPA_NORMAL,
+        .launch_control = false,
+        .update_count = 0,
+    };
+    
     ESP_LOGI(TAG, "Powertrain Control Module - FATEC Santo Andre");
 
     /* 1. O estado compartilhado precisa existir ANTES de qualquer task */
@@ -80,8 +100,61 @@ void app_main(void)
     xTaskCreate(entradas_falsas_task, "fake_in", 4096, NULL, 3, NULL);
 
     /* 4. Tasks dos outros - descomente conforme forem chegando */
-    /* entradas_task_start(); */
-    /* saidas_task_start();   */
-    /* can_task_start();      */
-    /* display_task_start();  */
+    adc_entrada_start();
+    botao_init();
+    buzzer_init();
+    encoder_init();
+    led_init();
+
+    bool ultima_ignicao = false;
+
+    while (1) {
+
+        adc_entrada_update(&pcm.tps_pct,&pcm.ect_c);
+        botao_update(&pcm.btn1_embreagem,&pcm.btn2_freio,&pcm.btn3_ignicao,&pcm.btn4_regeneracao);
+        encoder_update(&pcm.mapa_atual, &pcm.launch_control);
+
+        pcm.rpm = 800.0f + (pcm.tps_pct / 100.0f) * 6200.0f;
+        pcm.corte_torque = pcm.btn1_embreagem;
+
+        if (pcm.btn2_freio) {
+            pcm.freio_prioridade = true;
+            pcm.corte_torque = true;
+        } else {
+            pcm.freio_prioridade = false;
+        }
+
+        if (pcm.btn3_ignicao && !ultima_ignicao) {
+            pcm.injecao_habilitada = !pcm.injecao_habilitada;
+        }
+
+        ultima_ignicao = pcm.btn3_ignicao;
+        pcm.resfriamento_forcado = pcm.btn4_regeneracao;
+        uint8_t nivel;
+
+        if (pcm.rpm <= 800.0f) {
+            nivel = 0;
+        } else {
+            nivel = (uint8_t)(((pcm.rpm - 800.0f) / 6200.0f) * LED_QTD);
+        }
+
+        if (nivel > LED_QTD) {
+            nivel = LED_QTD;
+        }
+
+        barra_set(nivel);
+
+        if (pcm.ect_c > 110.0f || pcm.rpm > 6800.0f) {
+            buzzer_padrao(BUZZER_ALARME_PULSADO);
+        } else {
+            buzzer_padrao(BUZZER_OFF);
+        }
+
+        buzzer_tick();
+        barra_tick();
+
+        pcm.update_count++;
+
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
 }
