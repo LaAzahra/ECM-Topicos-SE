@@ -3,8 +3,8 @@
 #include "esp_timer.h"
 
 static buzzer_padrao_t s_padrao = BUZZER_OFF;
-static int64_t s_ultimo_tick_us;
-static bool s_estado;
+static int64_t s_ultimo_tick_us = 0;
+static bool s_estado = false;
 
 void buzzer_init(void)
 {
@@ -17,18 +17,22 @@ void buzzer_init(void)
     };
 
     gpio_config(&config);
-    gpio_set_level(PIN_BUZZER, 1);
+
+    gpio_set_level(PIN_BUZZER, 0);
 
     s_ultimo_tick_us = esp_timer_get_time();
-    s_estado = false;
 }
 
 void buzzer_padrao(buzzer_padrao_t tipo)
 {
+    if (tipo == s_padrao) {
+        return;
+    }
+
     s_padrao = tipo;
     s_estado = false;
 
-    gpio_set_level(PIN_BUZZER, 1);
+    gpio_set_level(PIN_BUZZER, 0);
 
     s_ultimo_tick_us = esp_timer_get_time();
 }
@@ -36,7 +40,7 @@ void buzzer_padrao(buzzer_padrao_t tipo)
 void buzzer_tick(void)
 {
     int64_t agora = esp_timer_get_time();
-    int64_t intervalo_us = 0;
+    int64_t intervalo_us;
 
     switch (s_padrao) {
 
@@ -50,8 +54,7 @@ void buzzer_tick(void)
 
         case BUZZER_OFF:
         default:
-            
-            gpio_set_level(PIN_BUZZER, 1);
+            gpio_set_level(PIN_BUZZER, 0);
             s_estado = false;
             return;
     }
@@ -61,6 +64,6 @@ void buzzer_tick(void)
         s_ultimo_tick_us = agora;
         s_estado = !s_estado;
 
-        gpio_set_level(PIN_BUZZER, s_estado ? 0 : 1);
+        gpio_set_level(PIN_BUZZER, s_estado);
     }
 }
