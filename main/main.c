@@ -13,12 +13,13 @@
 #include "freertos/task.h"
 #include "esp_log.h"
 
-#include "pcm_state.h"
-#include "adc_entradas.h"
-#include "botao.h"
-#include "buzzer.h"
-#include "encode.h"
 #include "pcm.h"
+#include "adc_entradas.h"
+#include "botoes.h"
+#include "encoder.h"
+#include "leds.h"
+#include "buzzer.h"
+#include "display.h"
 
 static const char *TAG = "PCM";
 
