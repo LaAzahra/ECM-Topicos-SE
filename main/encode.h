@@ -1,15 +1,22 @@
-#ifndef ENCODE_H_
-#define ENCODE_H_
+#ifndef ENCODER_H
+#define ENCODER_H
 
 #include <stdbool.h>
-#include "pcm.h"
 
-#define PIN_ENC_CLK 18
-#define PIN_ENC_DT  19
-#define PIN_ENC_SW  23
+typedef enum {
+
+    ENCODER_SEM_EVENTO = 0,
+
+    ENCODER_DIREITA,
+
+    ENCODER_ESQUERDA,
+
+    ENCODER_CLIQUE
+
+} encoder_evento_t;
 
 void encoder_init(void);
 
-void encoder_update(mapa_injecao_t *mapa_atual,mapa_injecao_t *mapa_ativo,bool *launch_control);
+encoder_evento_t encoder_ler(void);
 
 #endif
