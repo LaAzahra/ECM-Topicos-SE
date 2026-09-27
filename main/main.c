@@ -72,6 +72,76 @@ static void entradas_falsas_task(void *arg)
     }
 }
 
+static pcm_t pcm;
+
+static void task_principal(void *arg){
+    dados_adc_t dados_adc;
+
+    while (1) {
+
+        adc_entrada_get(&dados_adc);
+
+        static int ultimo_tps = -1;
+        static int ultimo_ect = -1;
+
+        int tps_atual = (int)dados_adc.tps;
+        int ect_atual = (int)dados_adc.ect;
+
+        if (tps_atual != ultimo_tps || ect_atual != ultimo_ect) {
+            printf("ADC -> TPS: %d%% | ECT: %d C\n", tps_atual, ect_atual);
+            ultimo_tps = tps_atual;
+            ultimo_ect = ect_atual;
+        }
+
+        pcm_set_embreagem(&pcm,botao_embreagem());
+        pcm_set_freio(&pcm,botao_freio());
+
+        if (botao_ignicao_pressionado()) {
+            pcm_toggle_ignicao(&pcm);
+            printf("Ignicao: %s\n", pcm.ignicao ? "LIGADA" : "DESLIGADA");
+        }
+
+        if (botao_regeneracao_pressionado()) {
+            pcm_toggle_regeneracao(&pcm);
+            printf("Resfriamento forcado: %s\n", pcm.regeneracao ? "ATIVO" : "DESATIVADO");
+        }
+
+        encoder_evento_t evento = encoder_ler();
+
+        switch (evento) {
+
+            case ENCODER_DIREITA:
+
+                pcm_mapa_incrementar(&pcm);
+                printf("Mapa: %s\n",pcm_nome_mapa(pcm.mapa_atual));
+
+                break;
+
+            case ENCODER_ESQUERDA:
+
+                pcm_mapa_decrementar(&pcm);
+                printf("Mapa: %s\n",pcm_nome_mapa(pcm.mapa_atual));
+
+                break;
+
+            case ENCODER_CLIQUE:
+
+                pcm_toggle_launch_control(&pcm);
+                printf("Launch Control: %s\n", pcm.launch_control ? "ATIVO" : "DESATIVADO");
+                break;
+
+            case ENCODER_SEM_EVENTO:
+            default:
+                break;
+        }
+
+        leds_desligar();
+        buzzer_atualizar(false,false);
+        display_atualizar(&pcm);
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
 void app_main(void)
 {
     pcm_entrada_t pcm = {
