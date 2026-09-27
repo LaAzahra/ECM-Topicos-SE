@@ -228,5 +228,21 @@ void app_main(void)
         pcm.update_count++;
 
         vTaskDelay(pdMS_TO_TICKS(20));
+
+    /*printf("\n");
+    printf("========================================\n");
+    printf("PCM - INICIO\n");
+    printf("========================================\n");
+
+    pcm_init(&pcm);
+    adc_entrada_start();
+    botoes_init();
+    encoder_init();
+    leds_init();
+    buzzer_init();
+    display_init();
+
+    xTaskCreate(task_principal,"task_principal",8192,NULL,5,NULL);*/
+
     }
 }
