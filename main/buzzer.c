@@ -1,69 +1,49 @@
 #include "buzzer.h"
-#include "driver/gpio.h"
-#include "esp_timer.h"
 
-static buzzer_padrao_t s_padrao = BUZZER_OFF;
-static int64_t s_ultimo_tick_us = 0;
-static bool s_estado = false;
+#include "driver/gpio.h"
+#include "driver/ledc.h"
+
+#define BUZZER_PIN GPIO_NUM_13
 
 void buzzer_init(void)
 {
-    gpio_config_t config = {
-        .pin_bit_mask = (1ULL << PIN_BUZZER),
-        .mode = GPIO_MODE_OUTPUT,
-        .pull_up_en = GPIO_PULLUP_DISABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE,
+    ledc_timer_config_t timer = {
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .duty_resolution = LEDC_TIMER_10_BIT,
+        .timer_num = LEDC_TIMER_0,
+        .freq_hz = 1000,
+        .clk_cfg = LEDC_AUTO_CLK
     };
 
-    gpio_config(&config);
+    ledc_timer_config(&timer);
+    ledc_channel_config_t channel = {
+        .gpio_num = BUZZER_PIN,
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .channel = LEDC_CHANNEL_0,
+        .timer_sel = LEDC_TIMER_0,
+        .duty = 0,
+        .hpoint = 0
+    };
 
-    gpio_set_level(PIN_BUZZER, 0);
-
-    s_ultimo_tick_us = esp_timer_get_time();
+    ledc_channel_config(&channel);
 }
 
-void buzzer_padrao(buzzer_padrao_t tipo)
-{
-    if (tipo == s_padrao) {
+void buzzer_atualizar(bool superaquecimento, bool corte_giro) {
+    static bool estado = false;
+
+    bool alarme = superaquecimento || corte_giro;
+
+    if (!alarme) {
+
+        estado = false;
+        ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0);
+        ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
         return;
     }
 
-    s_padrao = tipo;
-    s_estado = false;
+    estado = !estado;
+    uint32_t duty = estado ? 512 : 0;
 
-    gpio_set_level(PIN_BUZZER, 0);
-
-    s_ultimo_tick_us = esp_timer_get_time();
-}
-
-void buzzer_tick(void)
-{
-    int64_t agora = esp_timer_get_time();
-    int64_t intervalo_us;
-
-    switch (s_padrao) {
-
-        case BUZZER_BIPE_CURTO:
-            intervalo_us = s_estado ? 100000 : 300000;
-            break;
-
-        case BUZZER_ALARME_PULSADO:
-            intervalo_us = 250000;
-            break;
-
-        case BUZZER_OFF:
-        default:
-            gpio_set_level(PIN_BUZZER, 0);
-            s_estado = false;
-            return;
-    }
-
-    if ((agora - s_ultimo_tick_us) >= intervalo_us) {
-
-        s_ultimo_tick_us = agora;
-        s_estado = !s_estado;
-
-        gpio_set_level(PIN_BUZZER, s_estado);
-    }
+    ledc_set_duty(LEDC_LOW_SPEED_MODE,LEDC_CHANNEL_0,duty);
+    ledc_update_duty(LEDC_LOW_SPEED_MODE,LEDC_CHANNEL_0);
 }
