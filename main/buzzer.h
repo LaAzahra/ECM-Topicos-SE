@@ -2,9 +2,7 @@
 #define BUZZER_H
 
 #include <stdbool.h>
-
 void buzzer_init(void);
-
-void buzzer_atualizar(bool superaquecimento, bool corte_giro);
+void buzzer_update(bool alarm);
 
 #endif

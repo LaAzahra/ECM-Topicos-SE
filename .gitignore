@@ -1,0 +1,10 @@
+# ESP-IDF
+build/
+managed_components/
+# PC tests/simulator
+teste_motor
+teste_can
+simulador_pcm
+*.o
+# VS Code
+.vscode/

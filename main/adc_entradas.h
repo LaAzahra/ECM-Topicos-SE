@@ -1,12 +1,9 @@
 #ifndef ADC_ENTRADAS_H
 #define ADC_ENTRADAS_H
 
-#include "pcm.h"
+#include <stdint.h>
 
-void adc_entrada_start(void);
-
-void adc_entrada_update(float *tps,float *ect);
-
-void adc_entrada_get(dados_adc_t *dados);
+void adc_entradas_init(void);
+void adc_entradas_ler(uint8_t *tps_pct, int16_t *ect_c);
 
 #endif

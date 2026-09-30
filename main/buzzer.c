@@ -1,49 +1,34 @@
 #include "buzzer.h"
 
+#include "config.h"
 #include "driver/gpio.h"
-#include "driver/ledc.h"
-
-#define BUZZER_PIN GPIO_NUM_13
 
 void buzzer_init(void)
 {
-    ledc_timer_config_t timer = {
-        .speed_mode = LEDC_LOW_SPEED_MODE,
-        .duty_resolution = LEDC_TIMER_10_BIT,
-        .timer_num = LEDC_TIMER_0,
-        .freq_hz = 1000,
-        .clk_cfg = LEDC_AUTO_CLK
+    gpio_config_t cfg = {
+        .pin_bit_mask = 1ULL << PIN_BUZZER,
+        .mode = GPIO_MODE_OUTPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE
     };
 
-    ledc_timer_config(&timer);
-    ledc_channel_config_t channel = {
-        .gpio_num = BUZZER_PIN,
-        .speed_mode = LEDC_LOW_SPEED_MODE,
-        .channel = LEDC_CHANNEL_0,
-        .timer_sel = LEDC_TIMER_0,
-        .duty = 0,
-        .hpoint = 0
-    };
-
-    ledc_channel_config(&channel);
+    gpio_config(&cfg);
+    gpio_set_level(PIN_BUZZER, 0);
 }
 
-void buzzer_atualizar(bool superaquecimento, bool corte_giro) {
-    static bool estado = false;
+void buzzer_update(bool alarm)
+{
+    static uint32_t phase = 0;
 
-    bool alarme = superaquecimento || corte_giro;
-
-    if (!alarme) {
-
-        estado = false;
-        ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, 0);
-        ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+    if (!alarm) {
+        phase = 0;
+        gpio_set_level(PIN_BUZZER, 0);
         return;
     }
 
-    estado = !estado;
-    uint32_t duty = estado ? 512 : 0;
-
-    ledc_set_duty(LEDC_LOW_SPEED_MODE,LEDC_CHANNEL_0,duty);
-    ledc_update_duty(LEDC_LOW_SPEED_MODE,LEDC_CHANNEL_0);
+    /* A cada chamada de 100 ms, alterna:
+     * 500 ms ligado / 500 ms desligado. */
+    phase = (phase + 1) % 10;
+    gpio_set_level(PIN_BUZZER, phase < 5);
 }

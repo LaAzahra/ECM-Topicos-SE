@@ -4,7 +4,17 @@ idf_component_register(
         "pcm_state.c"
         "motor_model.c"
         "motor_task.c"
-        # "twai_app.c"     # Pessoa C: descomente ao integrar o CAN
-        # "i2c_hw.c"       # Pessoa C: descomente ao integrar o OLED
+        "inputs_task.c"
+        "adc_entradas.c"
+        "botoes.c"
+        "encoder.c"
+        "leds.c"
+        "buzzer.c"
+        "display.c"
+        "ssd1306.c"
+        "outputs_task.c"
+        "can_frames.c"
+        "twai_app.c"
     INCLUDE_DIRS "."
+    REQUIRES driver esp_adc
 )

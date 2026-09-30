@@ -4,13 +4,9 @@
 #include <stdbool.h>
 
 void botoes_init(void);
-
-bool botao_embreagem(void);
-
-bool botao_freio(void);
-
-bool botao_ignicao_pressionado(void);
-
-bool botao_regeneracao_pressionado(void);
+bool botoes_embreagem(void);
+bool botoes_freio(void);
+bool botoes_ignicao_evento(void);
+bool botoes_resfriamento_evento(void);
 
 #endif

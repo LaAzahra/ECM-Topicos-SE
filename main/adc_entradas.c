@@ -1,85 +1,114 @@
 #include "adc_entradas.h"
 
+#include "config.h"
+#include "esp_log.h"
 #include "esp_adc/adc_oneshot.h"
 
-#define PINO_POT_TPS ADC_CHANNEL_6
-#define PINO_POT_ECT ADC_CHANNEL_7
+#if __has_include("esp_adc/adc_cali.h")
+#include "esp_adc/adc_cali.h"
+#include "esp_adc/adc_cali_scheme.h"
+#define PCM_HAS_ADC_CAL 1
+#else
+#define PCM_HAS_ADC_CAL 0
+#endif
 
+#define ADC_SAMPLES 8
+#define ECT_MIN 20
+#define ECT_MAX 130
 
-#define ADC_UNIDADE ADC_UNIT_1
-
-
-#define ADC_FILTER_SAMPLES 8
-
-
-#define TPS_MIN 0.0f
-#define TPS_MAX 100.0f
-
-
-#define ECT_MIN 20.0f
-#define ECT_MAX 130.0f
-
-
+static const char *TAG = "adc";
 static adc_oneshot_unit_handle_t adc_handle;
+static bool adc_ready;
 
-static int adc_media(adc_channel_t canal){
-    int soma = 0;
-    for (int i = 0;i < ADC_FILTER_SAMPLES;i++) {
+#if PCM_HAS_ADC_CAL
+static adc_cali_handle_t cal_tps;
+static adc_cali_handle_t cal_ect;
+#endif
 
-        int valor = 0;
-        adc_oneshot_read(adc_handle,canal,&valor);
-        soma += valor;
+static int media_adc(adc_channel_t ch)
+{
+    int sum = 0;
+    for (int i = 0; i < ADC_SAMPLES; ++i) {
+        int raw = 0;
+        if (adc_oneshot_read(adc_handle, ch, &raw) == ESP_OK)
+            sum += raw;
     }
-    return
-        soma / ADC_FILTER_SAMPLES;
+    return sum / ADC_SAMPLES;
 }
 
-static float limitar(float valor,float minimo,float maximo){
-    if (valor < minimo) {
-        return minimo;
-    }
-
-    if (valor > maximo) {
-        return maximo;
-    }
-    return valor;
-}
-
-
-void adc_entrada_start(void){
-    adc_oneshot_unit_init_cfg_t init_config = {
-        .unit_id = ADC_UNIDADE,
+void adc_entradas_init(void)
+{
+    adc_oneshot_unit_init_cfg_t unit_cfg = {
+        .unit_id = ADC_UNIT_1,
         .ulp_mode = ADC_ULP_MODE_DISABLE
     };
 
-    adc_oneshot_new_unit(&init_config,&adc_handle);
-    adc_oneshot_chan_cfg_t config = {
+    if (adc_oneshot_new_unit(&unit_cfg, &adc_handle) != ESP_OK) {
+        ESP_LOGE(TAG, "Falha ao inicializar ADC1");
+        return;
+    }
+
+    adc_oneshot_chan_cfg_t ch_cfg = {
         .bitwidth = ADC_BITWIDTH_DEFAULT,
         .atten = ADC_ATTEN_DB_12
     };
 
-    adc_oneshot_config_channel(adc_handle,PINO_POT_TPS,&config);
-    adc_oneshot_config_channel(adc_handle,PINO_POT_ECT,&config);
+    adc_oneshot_config_channel(adc_handle, ADC_CHANNEL_6, &ch_cfg);
+    adc_oneshot_config_channel(adc_handle, ADC_CHANNEL_7, &ch_cfg);
+
+#if PCM_HAS_ADC_CAL
+    adc_cali_line_fitting_config_t cal_cfg_tps = {
+        .unit_id = ADC_UNIT_1,
+        .atten = ADC_ATTEN_DB_12,
+        .bitwidth = ADC_BITWIDTH_DEFAULT
+    };
+    adc_cali_line_fitting_config_t cal_cfg_ect = cal_cfg_tps;
+
+    if (adc_cali_create_scheme_line_fitting(&cal_cfg_tps, &cal_tps) == ESP_OK &&
+        adc_cali_create_scheme_line_fitting(&cal_cfg_ect, &cal_ect) == ESP_OK) {
+        ESP_LOGI(TAG, "Calibracao ADC habilitada");
+    } else {
+        cal_tps = NULL;
+        cal_ect = NULL;
+        ESP_LOGW(TAG, "Calibracao ADC indisponivel; usando escala raw");
+    }
+#else
+    ESP_LOGW(TAG, "API de calibracao nao disponivel; usando escala raw");
+#endif
+
+    adc_ready = true;
 }
 
-void adc_entrada_update(float *tps,float *ect){
-    if (tps == NULL || ect == NULL) {
-        return;
-    }
-
-    int valor_tps = adc_media(PINO_POT_TPS);
-    int valor_ect = adc_media(PINO_POT_ECT);
-
-    *tps = ((float)valor_tps / 4095.0f) * 100.0f;
-    *ect = ECT_MIN + (((float)valor_ect / 4095.0f) * (ECT_MAX - ECT_MIN));
-    *tps = limitar(*tps,TPS_MIN,TPS_MAX);
-    *ect = limitar(*ect,ECT_MIN,ECT_MAX);
+static int raw_para_mv(adc_channel_t ch, int raw)
+{
+#if PCM_HAS_ADC_CAL
+    int mv = 0;
+    adc_cali_handle_t cal = (ch == ADC_CHANNEL_6) ? cal_tps : cal_ect;
+    if (cal && adc_cali_raw_to_voltage(cal, raw, &mv) == ESP_OK)
+        return mv;
+#endif
+    /* fallback aproximado para ADC 12-bit com 12 dB */
+    return (raw * 3300) / 4095;
 }
 
-void adc_entrada_get(dados_adc_t *dados){
-    if (dados == NULL) {
-        return;
-    }
+void adc_entradas_ler(uint8_t *tps_pct, int16_t *ect_c)
+{
+    if (!tps_pct || !ect_c || !adc_ready) return;
 
-    adc_entrada_update(&dados->tps,&dados->ect);
+    int raw_tps = media_adc(ADC_CHANNEL_6);
+    int raw_ect = media_adc(ADC_CHANNEL_7);
+
+    int mv_tps = raw_para_mv(ADC_CHANNEL_6, raw_tps);
+    int mv_ect = raw_para_mv(ADC_CHANNEL_7, raw_ect);
+
+    int tps = (mv_tps * 100) / 3300;
+    if (tps < 0) tps = 0;
+    if (tps > 100) tps = 100;
+
+    int ect = ECT_MIN + (mv_ect * (ECT_MAX - ECT_MIN)) / 3300;
+    if (ect < ECT_MIN) ect = ECT_MIN;
+    if (ect > ECT_MAX) ect = ECT_MAX;
+
+    *tps_pct = (uint8_t)tps;
+    *ect_c = (int16_t)ect;
 }
