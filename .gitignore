@@ -1,10 +1,24 @@
-# ESP-IDF
-build/
-managed_components/
-# PC tests/simulator
-teste_motor
-teste_can
-simulador_pcm
-*.o
-# VS Code
+# ESP-IDF / firmware
+firmware/build/
+firmware/managed_components/
+firmware/sdkconfig
+firmware/teste_motor
+firmware/teste_can
+firmware/simulador_pcm
+firmware/*.o
+
+# Android / Gradle
+android-app/.gradle/
+android-app/local.properties
+android-app/.idea/
+android-app/**/build/
+android-app/captures/
+android-app/.externalNativeBuild/
+android-app/.cxx/
+
+# IDEs and operating systems
 .vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
